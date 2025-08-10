@@ -1,0 +1,108 @@
+workflows:
+  ios_release:
+    name: iOS Release
+    environment:
+      xcode: latest
+      vars:
+        PROJECT_PATH: ditecEid.xcodeproj         # or ios/YourApp.xcworkspace
+        SCHEME: ditecEid
+        CONFIGURATION: Release
+      # Set your App Store Connect API key in UI → Environment variables (Secure)
+      # APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_PRIVATE_KEY
+    cache:
+      cache_paths:
+        - ~/.gradle/caches  # harmless; ignore if not needed
+        - ~/Library/Caches/CocoaPods
+        - ios/Pods
+        - ~/Library/Developer/Xcode/DerivedData
+    scripts:
+      # If you use CocoaPods, keep this; otherwise remove it
+      - name: Install CocoaPods (optional)
+        script: |
+          gem install cocoapods --no-document || true
+          pod install --project-directory=ios || true
+
+      - name: Increment build number (optional)
+        script: |
+          # Requires agvtool in your project settings; adjust/remove if not applicable
+          echo "Skipping automatic build number increment"
+
+      - name: Run unit tests
+        script: |
+          set -e
+          if [[ "$PROJECT_PATH" == *".xcworkspace" ]]; then
+            xcodebuild \
+              -workspace "$PROJECT_PATH" \
+              -scheme "$SCHEME" \
+              -configuration Debug \
+              -destination 'platform=iOS Simulator,name=iPhone 15' \
+              clean test | xcpretty
+          else
+            xcodebuild \
+              -project "$PROJECT_PATH" \
+              -scheme "$SCHEME" \
+              -configuration Debug \
+              -destination 'platform=iOS Simulator,name=iPhone 15' \
+              clean test | xcpretty
+          fi
+
+      - name: Build archive (App Store/TestFlight)
+        script: |
+          set -e
+          EXPORT_OPTIONS=export_options.plist
+          # Create export options for App Store/TestFlight distribution
+          cat > $EXPORT_OPTIONS <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+           "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>compileBitcode</key><false/>
+            <key>uploadSymbols</key><true/>
+            <key>uploadBitcode</key><false/>
+          </dict></plist>
+          EOF
+
+          if [[ "$PROJECT_PATH" == *".xcworkspace" ]]; then
+            xcodebuild -workspace "$PROJECT_PATH" \
+              -scheme "$SCHEME" \
+              -configuration "$CONFIGURATION" \
+              -destination 'generic/platform=iOS' \
+              -archivePath build/YourApp.xcarchive \
+              clean archive | xcpretty
+          else
+            xcodebuild -project "$PROJECT_PATH" \
+              -scheme "$SCHEME" \
+              -configuration "$CONFIGURATION" \
+              -destination 'generic/platform=iOS' \
+              -archivePath build/YourApp.xcarchive \
+              clean archive | xcpretty
+          fi
+
+          xcodebuild -exportArchive \
+            -archivePath build/YourApp.xcarchive \
+            -exportOptionsPlist $EXPORT_OPTIONS \
+            -exportPath build/export | xcpretty
+
+    artifacts:
+      - build/export/*.ipa
+      - build/export/*.app
+      - build/YourApp.xcarchive
+
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true
+        # Optionally specify beta groups that should receive the build automatically
+        # testflight:
+        #   beta_groups:
+        #     - Internal Testing
+      email:
+        recipients:
+          - r.masarovic@gmail.com
+        notify:
+          success: true
+          failure: true

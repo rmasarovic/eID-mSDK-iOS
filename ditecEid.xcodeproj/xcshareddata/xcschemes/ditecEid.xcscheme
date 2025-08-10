@@ -36,7 +36,7 @@
                BlueprintIdentifier = "847AD2E72A7D8FE300064513"
                BuildableName = "eIDmSDKDemoAppUITests.xctest"
                BlueprintName = "eIDmSDKDemoAppUITests"
-               ReferencedContainer = "container:eIDmSDKDemoApp.xcodeproj">
+               ReferencedContainer = "container:ditecEid.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -58,7 +58,7 @@
             BlueprintIdentifier = "84C4933927D9F8E000277CB0"
             BuildableName = "eIDmSDKDemoApp.app"
             BlueprintName = "eIDmSDKDemoApp"
-            ReferencedContainer = "container:eIDmSDKDemoApp.xcodeproj">
+            ReferencedContainer = "container:ditecEid.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <MacroExpansion>
